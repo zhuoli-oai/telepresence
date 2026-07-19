@@ -64,11 +64,27 @@ func TestListWarnings(t *testing.T) {
 			Reason:     "BackOff",
 			Note:       "Back-off restarting failed container",
 		},
+		&events.Event{
+			ObjectMeta: meta.ObjectMeta{Name: "e4", Namespace: "ns"},
+			Regarding:  core.ObjectReference{Kind: "Service", Name: "traffic-manager-quic"},
+			Type:       "Warning",
+			Reason:     "SomeReason",
+			Note:       "unrelated service sharing the name prefix",
+		},
+		&events.Event{
+			ObjectMeta: meta.ObjectMeta{Name: "e5", Namespace: "ns"},
+			Regarding:  core.ObjectReference{Kind: "ReplicaSet", Name: "traffic-manager-abc"},
+			Type:       "Warning",
+			Reason:     "FailedCreate",
+			Note:       "create Pod failed: forbidden",
+		},
 	)
 	es, err := ListWarnings(context.Background(), client, "ns", "traffic-manager")
 	require.NoError(t, err)
-	require.Len(t, es, 1, "the combined duplicate and the unrelated object must be excluded")
-	assert.Equal(t, "e1", es[0].Name)
+	require.Len(t, es, 2, "the combined duplicate, the unrelated object, and the same-prefix Service must be excluded")
+	names := []string{es[0].Name, es[1].Name}
+	assert.Contains(t, names, "e1")
+	assert.Contains(t, names, "e5")
 }
 
 func TestWriteList(t *testing.T) {
