@@ -18,6 +18,35 @@ import (
 	"github.com/telepresenceio/telepresence/v2/pkg/ioutil"
 )
 
+// combinedNotePrefix starts the note of the aggregated duplicates the API
+// server emits for recurring events.
+const combinedNotePrefix = "(combined from similar events):"
+
+// ListWarnings returns the Warning events (type != "Normal") the API server
+// currently retains for the object named name, or any pod it owns (matched by
+// the "name-" prefix), in namespace. Aggregated "(combined from similar
+// events)" duplicates are excluded. A one-shot complement to WatchWarnings.
+func ListWarnings(ctx context.Context, ki kubernetes.Interface, namespace, name string) ([]*events.Event, error) {
+	el, err := ki.EventsV1().Events(namespace).List(ctx, meta.ListOptions{
+		FieldSelector: fields.OneTermNotEqualSelector("type", "Normal").String(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	nd := name + "-"
+	var es []*events.Event
+	for i := range el.Items {
+		e := &el.Items[i]
+		if e.Type == "Normal" || strings.HasPrefix(e.Note, combinedNotePrefix) {
+			continue
+		}
+		if n := e.Regarding.Name; n == name || strings.HasPrefix(n, nd) {
+			es = append(es, e)
+		}
+	}
+	return es, nil
+}
+
 // WatchWarnings streams Warning events (type != "Normal") for the object named
 // name, or any pod it owns (matched by the "name-" prefix), in namespace. Only
 // events created at or after the call are delivered. The returned channel stops
@@ -53,7 +82,7 @@ func WatchWarnings(ctx context.Context, ki kubernetes.Interface, namespace, name
 				// Using negated Before when comparing the timestamps here is relevant. They will often be equal and still relevant
 				if e, ok := eo.Object.(*events.Event); ok &&
 					!e.CreationTimestamp.Time.Before(start) &&
-					!strings.HasPrefix(e.Note, "(combined from similar events):") {
+					!strings.HasPrefix(e.Note, combinedNotePrefix) {
 					n := e.Regarding.Name
 					if strings.HasPrefix(n, nd) || n == name {
 						clog.Infof(ctx, "%s %s %s", e.Type, e.Reason, e.Note)

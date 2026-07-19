@@ -1,6 +1,7 @@
 package eventwatch
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	core "k8s.io/api/core/v1"
 	events "k8s.io/api/events/v1"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes/fake"
 )
 
 func TestIsTerminal(t *testing.T) {
@@ -37,6 +39,36 @@ func TestIsTerminal(t *testing.T) {
 			assert.Equal(t, tt.want, IsTerminal(e))
 		})
 	}
+}
+
+func TestListWarnings(t *testing.T) {
+	client := fake.NewClientset(
+		&events.Event{
+			ObjectMeta: meta.ObjectMeta{Name: "e1", Namespace: "ns"},
+			Regarding:  core.ObjectReference{Kind: "Pod", Name: "traffic-manager-abc"},
+			Type:       "Warning",
+			Reason:     "BackOff",
+			Note:       "Back-off restarting failed container",
+		},
+		&events.Event{
+			ObjectMeta: meta.ObjectMeta{Name: "e2", Namespace: "ns"},
+			Regarding:  core.ObjectReference{Kind: "Pod", Name: "traffic-manager-abc"},
+			Type:       "Warning",
+			Reason:     "BackOff",
+			Note:       "(combined from similar events): Back-off restarting failed container",
+		},
+		&events.Event{
+			ObjectMeta: meta.ObjectMeta{Name: "e3", Namespace: "ns"},
+			Regarding:  core.ObjectReference{Kind: "Pod", Name: "other-abc"},
+			Type:       "Warning",
+			Reason:     "BackOff",
+			Note:       "Back-off restarting failed container",
+		},
+	)
+	es, err := ListWarnings(context.Background(), client, "ns", "traffic-manager")
+	require.NoError(t, err)
+	require.Len(t, es, 1, "the combined duplicate and the unrelated object must be excluded")
+	assert.Equal(t, "e1", es[0].Name)
 }
 
 func TestWriteList(t *testing.T) {
