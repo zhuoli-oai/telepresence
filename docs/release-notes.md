@@ -32,6 +32,12 @@ The client now registers a single combined watcher stream (<code>WatchSessionEve
 An ingest into a namespace other than the connected one would lose its volume mounts and port-forwards as soon as any traffic-agent activity occurred in the connected namespace, because the agent snapshot bookkeeping treated every ingest as belonging to the connected namespace. The bookkeeping is now namespace-aware, and a same-named workload in the connected namespace can no longer be mistaken for the ingested one.
 </div>
 
+## <div style="display:flex;"><img src="images/change.png" alt="change" style="width:30px;height:fit-content;"/><div style="display:flex;margin-left:7px;">Namespaced installs no longer read ingresses cluster-wide</div></div>
+<div style="margin-left: 15px">
+
+A namespace-scoped traffic-manager install now grants read access to <code>ingresses</code> through the per-namespace Roles instead of the <code>traffic-manager-cluster-wide-&lt;namespace&gt;</code> ClusterRole, which now only covers the cluster-scoped <code>servicecidrs</code> resource. The manager already watches ingresses per managed namespace in this mode, so no functionality changes.
+</div>
+
 ## Version 2.30.1 <span style="font-size: 16px;">(July 17)</span>
 ## <div style="display:flex;"><img src="images/change.png" alt="change" style="width:30px;height:fit-content;"/><div style="display:flex;margin-left:7px;">[Enabling node-agent mode makes it the client default](reference/node-agent)</div></div>
 <div style="margin-left: 15px">
